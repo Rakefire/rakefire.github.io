@@ -2,7 +2,7 @@ require "minitest_helper"
 require "digest"
 require "rexml/document"
 
-# robots, sitemap, feed, IndexNow, llms.txt, agent skills, api-catalog
+# robots, sitemap, feed, IndexNow, llms.txt, agent skills, api-catalog, security.txt
 class TestMachineReadable < Bridgetown::Test
   def sitemap_urls
     REXML::Document.new(get("/sitemap.xml").body).elements.collect("urlset/url/loc", &:text)
@@ -66,5 +66,13 @@ class TestMachineReadable < Bridgetown::Test
     catalog = JSON.parse(get("/.well-known/api-catalog").body)
     hrefs = catalog["linkset"].flat_map { _1["service-doc"] }.map { _1["href"] }
     expect(hrefs).include? "#{SITE_URL}/.well-known/agent-skills/index.json"
+  end
+
+  # RFC 9116. The daily rebuild fails a month before Expires, so bump it then.
+  it "serves a security.txt that names the security contact and hasn't expired" do
+    body = get("/.well-known/security.txt").body
+    expect(body).include? "Contact: mailto:security@rakefire.io"
+    expires = Time.parse(body[/^Expires: (.+)$/, 1])
+    expect(expires > Time.now + 30 * 86_400).true?("security.txt Expires is #{expires}; push it out a year")
   end
 end
